@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# ctxsync 的 bash / Git Bash 入口（ctx.bat 是 cmd/PowerShell 入口）
+exec python "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ctxsync.py" "$@"
