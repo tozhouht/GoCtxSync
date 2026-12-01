@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import ctxsync as C  # noqa: E402  复用三家会话解析器
+import worklog  # noqa: E402  工作日志生成 + 邮件发送
 
 DB = Path(os.path.expanduser("~/.ctxmem/memory.db"))
 
@@ -265,6 +266,18 @@ TOOLS = [
          "project": {"type": "string"},
          "author": {"type": "string"}},
          "required": ["kind", "text"]}},
+    {"name": "mem_log",
+     "description": "生成当天工作日志 HTML 页面（汇总本项目今日各工具会话进展 + 决策/踩坑/状态），"
+                    "并可发到指定邮箱。收工前调用，或用户说『生成工作日志』『发工作日志』时调用。"
+                    "to 传邮箱则发邮件；不传则用配置文件默认收件人；都没配就只生成 HTML 文件。"
+                    "extra 可补充模型自己总结的当日工作说明。",
+     "inputSchema": {"type": "object", "properties": {
+         "project": {"type": "string", "description": "项目绝对路径，缺省用当前工作目录"},
+         "date": {"type": "string", "description": "日期 YYYY-MM-DD，缺省今天"},
+         "to": {"type": "string", "description": "收件邮箱，覆盖配置默认；多个用逗号分隔"},
+         "extra": {"type": "string", "description": "手动补充的当日工作说明"},
+         "send": {"type": "boolean", "description": "是否发邮件，默认 true；false 则只生成 HTML"},
+         "title": {"type": "string", "description": "自定义邮件主题"}}}},
 ]
 
 
@@ -362,6 +375,12 @@ def mcp_loop() -> int:
                 elif name == "mem_commit":
                     txt = do_commit(a.get("kind", "note"), a.get("text", ""), proj,
                                     a.get("author", "unknown"))
+                elif name == "mem_log":
+                    # 先增量索引，确保当天会话已进库，再生成日志
+                    index(proj, quiet=True)
+                    txt = worklog.make_report(
+                        proj, a.get("date", ""), a.get("to", ""), a.get("extra", ""),
+                        send=bool(a.get("send", True)), title=a.get("title", ""))
                 else:
                     raise ValueError(f"未知工具 {name}")
                 send({"jsonrpc": "2.0", "id": mid,
@@ -382,7 +401,8 @@ def main() -> int:
         except Exception:
             pass
     ap = argparse.ArgumentParser(prog="memd")
-    ap.add_argument("cmd", choices=["index", "brief", "search", "commit", "stats", "mcp", "hook"])
+    ap.add_argument("cmd", choices=["index", "brief", "search", "commit", "stats", "mcp", "hook",
+                                    "log", "mail-init", "mail-test", "mail-status"])
     ap.add_argument("phase", nargs="?", default="")
     ap.add_argument("-p", "--project", default=None)
     ap.add_argument("--full", action="store_true", help="配合 index -p：对该项目全量扫描")
@@ -392,6 +412,10 @@ def main() -> int:
     ap.add_argument("--text", default="")
     ap.add_argument("--author", default="cli")
     ap.add_argument("--limit", type=int, default=8)
+    ap.add_argument("--date", default="", help="log 命令的日期 YYYY-MM-DD，默认今天")
+    ap.add_argument("--to", default="", help="log 命令的收件邮箱")
+    ap.add_argument("--extra", default="", help="log 命令的补充说明")
+    ap.add_argument("--no-send", action="store_true", help="log 命令只生成 HTML 不发邮件")
     ap.add_argument("query", nargs="?", default="")
     a = ap.parse_args()
     proj = resolve_project(str(Path(a.project).resolve()) if a.project else os.getcwd())
@@ -432,6 +456,19 @@ def main() -> int:
     if a.cmd == "commit":
         print(do_commit(a.kind, a.text, proj, a.author))
         return 0
+    if a.cmd == "log":
+        index(proj, quiet=True)
+        print(worklog.make_report(proj, a.date, a.to, a.extra,
+                                  send=not a.no_send, title=a.phase))
+        return 0
+    if a.cmd in ("mail-init", "mail-test", "mail-status"):
+        # 转发给 worklog 的 CLI：用假 argv 调，保持单一实现
+        old = sys.argv
+        try:
+            sys.argv = [sys.argv[0], a.cmd] + (["--to", a.to] if a.to and a.cmd == "mail-test" else [])
+            return worklog.cli_main()
+        finally:
+            sys.argv = old
     con = db()
     n1 = con.execute("select count(*) from sessions").fetchone()[0]
     n2 = con.execute("select count(*) from notes").fetchone()[0]

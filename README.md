@@ -108,6 +108,7 @@ mem index --all   :: 首次全量建库（约 10s）
 | `mem_brief` | 读本项目交接简报（其他工具在做什么、已定决策、踩过的坑） |
 | `mem_search` | 全库检索（项目名、报错、函数名都能搜） |
 | `mem_commit` | 记一条 `decision` / `gotcha` / `state` / `note`，其他工具立刻可见 |
+| `mem_log` | 生成当天工作日志 HTML（各工具进展 + 决策/踩坑/状态），可发邮件 |
 
 ### 常用命令
 
@@ -120,6 +121,33 @@ mem index -p .                       :: 增量索引当前项目
 mem index -p "项目路径" --full       :: 单项目全量补录（老会话救急）
 mem index --all                      :: 全量重建
 ```
+
+## 工作日志与邮件（mem_log）
+
+在任何编程工具里说一句「**生成工作日志**」或「**把工作日志发到 xxx@xx.com**」，
+`mem_log` 从记忆库汇总本项目当天内容，生成一份自包含 HTML 页面（浏览器/邮箱直接看），
+并可通过 SMTP 发到指定邮箱。页面含：今日概览、各工具进展、决策/踩坑/状态、项目当前状态、补充说明。
+
+```bat
+mem log --to "boss@example.com"      :: 生成并发邮件
+mem log --to "a@x.com,b@x.com" --extra "今天完成了支付模块重构"
+mem log --no-send                    :: 只生成 HTML
+```
+
+页面落在 `~/.ctxmem/logs/工作日志-<项目>-<日期>.html`，长期留档。
+MCP 工具 `mem_log` 参数：`project` / `date` / `to` / `extra` / `send` / `title`。
+
+**首次配置邮件（一次性，凭据只存本机）**：
+
+```bat
+mem mail-init        :: 生成 ~/.ctxmem/mail.json 模板
+mem mail-status      :: 检查配置是否就绪（不显示密码）
+mem mail-test        :: 发测试邮件验证
+```
+
+编辑 `~/.ctxmem/mail.json`：填发件邮箱、`password`（邮箱 **SMTP 授权码**，不是登录密码）、收件人 `to`。
+QQ `smtp.qq.com:465`、163 `smtp.163.com:465`（SSL）；Gmail `smtp.gmail.com:587`（`smtp_ssl` 改 `false`）。
+没有收件人时只生成 HTML、不发送。授权码只存本地，不进代码、不进日志、不回传。
 
 ## 自动触发配置
 

@@ -26,8 +26,9 @@ HERE = Path(__file__).resolve().parent
 # 分发清单：缺一个功能就断一条链，装之前先验齐
 FILES = [
     "ctxsync.py",    # 会话解析 + ctx init/scan/sync
-    "memd.py",       # 共享记忆库 + MCP server + 钩子
-    "install_mcp.py",  # 注册进 Claude/Codex 配置
+    "memd.py",       # 共享记忆库 + MCP server + 钩子 + mem_log
+    "worklog.py",    # 工作日志 HTML 生成 + SMTP 发邮件
+    "install_mcp.py",  # 注册进 Claude/Codex/Cursor 配置
     "ctx.bat", "ctx",      # cmd / bash 入口
     "mem.bat", "mem",      # cmd / bash 入口
     "README.md",
