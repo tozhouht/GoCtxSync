@@ -108,7 +108,7 @@ mem index --all   :: 首次全量建库（约 10s）
 | `mem_brief` | 读本项目交接简报（其他工具在做什么、已定决策、踩过的坑） |
 | `mem_search` | 全库检索（项目名、报错、函数名都能搜） |
 | `mem_commit` | 记一条 `decision` / `gotcha` / `state` / `note`，其他工具立刻可见 |
-| `mem_log` | 生成当天工作日志 HTML（各工具进展 + 决策/踩坑/状态），可发邮件 |
+| `mem_log` | 生成当天工作日志 HTML（Token 用量 + 各工具进展 + 决策/踩坑/状态），可发邮件 |
 
 ### 常用命令
 
@@ -126,7 +126,7 @@ mem index --all                      :: 全量重建
 
 在任何编程工具里说一句「**生成工作日志**」或「**把工作日志发到 xxx@xx.com**」，
 `mem_log` 从记忆库汇总本项目当天内容，生成一份自包含 HTML 页面（浏览器/邮箱直接看），
-并可通过 SMTP 发到指定邮箱。页面含：今日概览、各工具进展、决策/踩坑/状态、补充说明。
+并可通过 SMTP 发到指定邮箱。页面含：今日概览、Token 用量、各工具进展、决策/踩坑/状态、补充说明。
 
 ```bat
 mem log --to "boss@example.com"      :: 生成并发邮件
@@ -136,6 +136,11 @@ mem log --no-send                    :: 只生成 HTML
 
 页面落在 `~/.ctxmem/logs/工作日志-<项目>-<日期>.html`，长期留档。
 MCP 工具 `mem_log` 参数：`project` / `date` / `to` / `extra` / `send` / `title`。
+
+**Token 用量统计**：页面含独立章节，统计当天 Claude Code / Codex / ZCode 的 Token 用量
+（分输入 / 缓存读 / 缓存写 / 输出），数据直读各工具原始会话库，不折算金额。
+Cursor / Kun / CodeBuddy 本地不存 token、DeepSeek 只有会话累计值无法按天拆，标注为「未纳入」。
+单独查看：`python tokens.py day [YYYY-MM-DD]`。
 
 **首次配置邮件（一次性，凭据只存本机）**：
 

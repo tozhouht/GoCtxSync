@@ -38,6 +38,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import ctxsync as C  # noqa: E402
+import tokens as T  # noqa: E402  当日 Token 用量统计
 
 CTXDIR = Path(os.path.expanduser("~/.ctxmem"))
 DB = CTXDIR / "memory.db"
@@ -155,6 +156,45 @@ def _e(s) -> str:
     return html.escape(str(s or ""))
 
 
+def _render_tokens(day: str) -> str:
+    """渲染 Token 用量章节（单独一节）。采集失败不影响主流程。"""
+    try:
+        r = T.collect_day(day)
+    except Exception:
+        return ""
+    total = r["total"]
+    if total["total"] <= 0 and not any(v.get("requests") for v in r["per_tool"].values()):
+        return ""
+    rows = []
+    for name, v in r["per_tool"].items():
+        if not v.get("requests"):
+            continue
+        rows.append(
+            f"<tr><td><b>{_e(name)}</b></td><td>{v['requests']}</td>"
+            f"<td>{T.fmt(v['total'])}</td><td>{T.fmt(v['input'])}</td>"
+            f"<td>{T.fmt(v['cache_read'])}</td><td>{T.fmt(v['cache_write'])}</td>"
+            f"<td>{T.fmt(v['output'])}</td></tr>")
+    if not rows:
+        return ""
+    tot = (
+        f"<tr style='background:#f6f8fa;font-weight:600'><td>合计</td>"
+        f"<td>{total['requests']}</td><td>{T.fmt(total['total'])}</td>"
+        f"<td>{T.fmt(total['input'])}</td><td>{T.fmt(total['cache_read'])}</td>"
+        f"<td>{T.fmt(total['cache_write'])}</td><td>{T.fmt(total['output'])}</td></tr>")
+    note = ("<div style='font-size:12px;color:#8c959f;margin-top:9px'>"
+            "口径：total = 输入 + 缓存读取 + 缓存写入 + 输出；缓存读取按命中量计。"
+            "未纳入：" + _e("、".join(r["unavailable"])) + "。</div>")
+    return (
+        '<div class="sec"><h2>Token 用量</h2>'
+        '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">'
+        '<thead><tr style="border-bottom:2px solid #eaeef2;color:#57606a;text-align:left">'
+        '<th style="padding:6px 4px">工具</th><th style="padding:6px 4px">请求</th>'
+        '<th style="padding:6px 4px">总计</th><th style="padding:6px 4px">输入</th>'
+        '<th style="padding:6px 4px">缓存读</th><th style="padding:6px 4px">缓存写</th>'
+        '<th style="padding:6px 4px">输出</th></tr></thead>'
+        '<tbody>' + "".join(rows) + tot + '</tbody></table></div>' + note + '</div>')
+
+
 def render_html(data: dict, extra: str = "") -> str:
     d = data
     name = _e(d["name"])
@@ -182,6 +222,7 @@ def render_html(data: dict, extra: str = "") -> str:
 <span class="stat"><b>{n_notes}</b><span>记忆条目</span></span>
 <span class="stat"><b style="font-size:14px;line-height:28px">{tool_str}</b><span>参与工具</span></span>
 </div>"""]
+    out.append(_render_tokens(day))
 
     # 会话
     out.append('<div class="sec"><h2>各工具今日进展</h2>')

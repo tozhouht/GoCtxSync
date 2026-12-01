@@ -28,6 +28,7 @@ FILES = [
     "ctxsync.py",    # 会话解析 + ctx init/scan/sync
     "memd.py",       # 共享记忆库 + MCP server + 钩子 + mem_log
     "worklog.py",    # 工作日志 HTML 生成 + SMTP 发邮件
+    "tokens.py",     # 当日各工具 Token 用量统计
     "install_mcp.py",  # 注册进 Claude/Codex/Cursor 配置
     "ctx.bat", "ctx",      # cmd / bash 入口
     "mem.bat", "mem",      # cmd / bash 入口
