@@ -11,7 +11,7 @@
 
 设计要点
 --------
-* 数据来源：memory.db 当日 sessions + 当日 notes + 项目 .ai/ 记忆文件
+* 数据来源：memory.db 当日 sessions + 当日 notes
 * HTML 自包含（样式内联），邮件客户端/浏览器都能直接看
 * 凭据只在 ~/.ctxmem/mail.json，不进代码、不进日志
 * 收件人优先级：工具参数 to > 配置文件 to；都没有就只生成文件不发
@@ -87,7 +87,7 @@ def _day_range(day: str) -> tuple[float, float]:
 
 
 def collect(project: str, day: str) -> dict:
-    """收集某项目某天的会话、笔记与 .ai/ 记忆内容。"""
+    """收集某项目某天的会话与笔记。"""
     p = C.norm_path(project)
     start, end = _day_range(day)
     con = sqlite3_connect_ro()
@@ -101,13 +101,6 @@ def collect(project: str, day: str) -> dict:
         (p, start, end)).fetchall()
     con.close()
 
-    ai: dict[str, str] = {}
-    root = Path(project)
-    for name in ("STATE.md", "DECISIONS.md", "GOTCHAS.md", "BRIEF.md"):
-        f = root / ".ai" / name
-        if f.exists():
-            ai[name] = f.read_text(encoding="utf-8", errors="replace")
-
     return {
         "project": project,
         "name": Path(project).name,
@@ -116,7 +109,6 @@ def collect(project: str, day: str) -> dict:
             ("tool", "updated_at", "turns", "starter", "last_user", "final_say", "files"), r))
             for r in sess],
         "notes": [dict(zip(("kind", "text", "created_at", "author"), r)) for r in notes],
-        "ai": ai,
     }
 
 
@@ -170,7 +162,6 @@ def render_html(data: dict, extra: str = "") -> str:
     proj = _e(d["project"])
     sessions = d["sessions"]
     notes = d["notes"]
-    ai = d["ai"]
 
     n_sess = len(sessions)
     n_turns = sum(int(s.get("turns") or 0) for s in sessions)
@@ -230,11 +221,6 @@ def render_html(data: dict, extra: str = "") -> str:
     else:
         out.append('<div class="empty">今日未记录新的决策或踩坑。</div>')
     out.append("</div>")
-
-    # 项目状态
-    if ai.get("STATE.md"):
-        state = C.short(ai["STATE.md"].strip(), 1800)
-        out.append(f'<div class="sec"><h2>项目当前状态</h2><pre class="ai">{_e(state)}</pre></div>')
 
     # 手动补充
     if extra and extra.strip():
