@@ -50,9 +50,9 @@ python setup.py
 
 `setup.py` 依次完成（全部可重复执行，带备份）：
 
-1. 校验 Python 版本，复制 9 个文件到 `~/.ctxsync/`，复制后立即编译校验
+1. 校验 Python 版本，复制 12 个文件到 `~/.ctxsync/`，复制后立即编译校验
 2. 把 `~/.ctxsync` 写入用户级 PATH（Windows 写注册表并广播，新开终端生效）
-3. 调 `install_mcp.py` 注册 Claude Code / Codex / Cursor 的 MCP 与钩子
+3. 调 `install_mcp.py` 注册 Claude Code / Codex / Cursor / ZCode 的 MCP 与钩子
 
 然后：
 
@@ -67,7 +67,7 @@ mem index --all   :: 首次全量建库（约 10s）
 
 - **Claude Code**：打开即用（SessionStart 钩子自动注入简报）
 - **Codex / Cursor / ZCode**：说一句「读取交接简报」即可触发 `mem_brief`
-- **ZCode** 另需在图形界面手动添加 MCP（`setup.py` 会打印命令和参数）
+- **ZCode**：安装器会自动写入 `~/.zcode/cli/config.json` 的 `mcp.servers`，无需手动配置
 
 ## 项目内生成什么
 

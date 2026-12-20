@@ -10,7 +10,7 @@ install_mcp - 一键把 ctxmem 注册进 Claude Code / Codex（带备份，可 -
   1. ~/.claude.json          → mcpServers.ctxmem + SessionStart/SessionEnd 钩子
   2. ~/.codex/config.toml    → [mcp_servers.ctxmem] 块（不动 notify）
   3. ~/.cursor/mcp.json      → mcpServers.ctxmem（Cursor 全局 MCP）
-  4. 打印 ZCode 的手动配置指引（它的 MCP 在图形界面里）
+  4. ~/.zcode/cli/config.json → mcp.servers.ctxmem（ZCode 用户级 MCP）
 """
 from __future__ import annotations
 
@@ -257,6 +257,38 @@ def install_cursor(dry: bool) -> list[str]:
     return log
 
 
+def install_zcode(dry: bool) -> list[str]:
+    """ZCode 用户级 MCP 配置在 ~/.zcode/cli/config.json 的 mcp.servers。
+    这是从 ZCode 安装包内的 mcp-sync 实现确认的路径（不是 ~/.zcode/v2/config.json）。
+    server 条目用标准 stdio 格式：{command, args}。"""
+    log: list[str] = []
+    cfg = HOME / ".zcode" / "cli" / "config.json"
+    data: dict = {}
+    if cfg.exists():
+        try:
+            data = json.loads(cfg.read_text(encoding="utf-8") or "{}")
+        except Exception as e:
+            log.append(f"  ! {cfg} 不是合法 JSON（{e}），跳过，请手动添加")
+            return log
+    servers = data.setdefault("mcp", {}).setdefault("servers", {})
+    want = {"command": PY, "args": [str(MEMD), "mcp"]}
+    old = servers.get("ctxmem")
+    if old != want:
+        servers["ctxmem"] = want
+        log.append("  ~ mcp.servers.ctxmem 已更新" if old else "  + mcp.servers.ctxmem")
+    else:
+        log.append("  = mcp.servers.ctxmem 已存在且一致")
+        return log
+    if dry:
+        return log
+    if cfg.exists():
+        backup(cfg)
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    log.append(f"  ✔ 已写入 {cfg}（改完重启 ZCode）")
+    return log
+
+
 def main() -> int:
     global PY
     for s in (sys.stdout, sys.stderr):
@@ -286,9 +318,9 @@ def main() -> int:
     print("\n[Cursor]")
     for x in install_cursor(a.dry_run):
         print(x)
-    print("\n[ZCode] 图形界面 → 设置 → MCP / 扩展 → 添加 stdio 服务")
-    print(f"  命令: {PY}")
-    print(f"  参数: {MEMD} mcp")
+    print("\n[ZCode]")
+    for x in install_zcode(a.dry_run):
+        print(x)
     print("\n装完重启对应工具生效。Codex/ZCode 没有 SessionStart 钩子，"
           "建议在 AGENTS.md 里加一句：开工先用 mem_brief 读交接简报。")
     return 0
